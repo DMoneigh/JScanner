@@ -8,7 +8,7 @@ import java.awt.event.WindowListener;
 
 import javax.swing.JScrollPane;
 
-import com.jscanner.archive.Archive;
+import com.jscanner.scan.LoadedArchive;
 import com.jscanner.ui.UI;
 import com.jscanner.ui.component.ComponentBuilder;
 import com.jscanner.ui.component.button.ScanButton;
@@ -34,7 +34,7 @@ public class SelectThreatsUI extends UI implements WindowListener {
 	/**
 	 * The archive to scan.
 	 */
-	private Archive archive;
+	private LoadedArchive archive;
 	
 	/**
 	 * The threat tree.
@@ -48,7 +48,7 @@ public class SelectThreatsUI extends UI implements WindowListener {
 	 * 
 	 * @param parent The parent user interface
 	 */
-	public SelectThreatsUI(JScannerUI parent, Archive archive) {
+	public SelectThreatsUI(JScannerUI parent, LoadedArchive archive) {
 		super("Select Threats");
 		this.parent = parent;
 		this.archive = archive;
@@ -69,7 +69,7 @@ public class SelectThreatsUI extends UI implements WindowListener {
 	 * 
 	 * @return The archive to scan
 	 */
-	public Archive getArchive() {
+	public LoadedArchive getArchive() {
 		return archive;
 	}
 	

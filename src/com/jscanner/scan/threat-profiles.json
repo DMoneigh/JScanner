@@ -1,0 +1,247 @@
+[
+  {
+    "id": "process-execution",
+    "name": "Process execution",
+    "severity": "critical",
+    "description": "Spawns operating-system commands. The most common payload of Java droppers, backdoors and remote access tools.",
+    "rules": [
+      { "owner": "java/lang/Runtime", "methods": ["exec"] },
+      { "owner": "java/lang/ProcessBuilder", "methods": ["<init>", "start", "startPipeline"] }
+    ]
+  },
+  {
+    "id": "dynamic-class-loading",
+    "name": "Dynamic class loading",
+    "severity": "high",
+    "description": "Defines or loads classes at runtime. Loaders use this to unpack hidden, encrypted or downloaded payloads that never appear in the archive.",
+    "rules": [
+      { "owner": "java/lang/ClassLoader", "methods": ["defineClass"] },
+      { "owner": "java/security/SecureClassLoader", "methods": ["defineClass"] },
+      { "owner": "java/net/URLClassLoader", "methods": ["<init>", "newInstance"] },
+      { "owner": "java/lang/invoke/MethodHandles$Lookup", "methods": ["defineClass", "defineHiddenClass", "defineHiddenClassWithClassData"] },
+      { "owner": "sun/misc/Unsafe", "methods": ["defineClass", "defineAnonymousClass"] },
+      { "owner": "jdk/internal/misc/Unsafe", "methods": ["defineClass"] }
+    ]
+  },
+  {
+    "id": "script-compilation",
+    "name": "Script engines & runtime compilation",
+    "severity": "high",
+    "description": "Evaluates scripts or compiles source code at runtime, executing logic that is not visible in the scanned bytecode.",
+    "rules": [
+      { "owner": "javax/script/ScriptEngine", "methods": ["eval"] },
+      { "owner": "javax/script/ScriptEngineManager", "methods": ["getEngineByName", "getEngineByExtension", "getEngineByMimeType"] },
+      { "owner": "javax/tools/ToolProvider", "methods": ["getSystemJavaCompiler"] },
+      { "owner": "javax/tools/JavaCompiler", "methods": ["getTask", "run"] },
+      { "owner": "jdk/jshell/JShell", "methods": ["create", "eval"] },
+      { "owner": "groovy/lang/GroovyShell", "methods": ["evaluate", "parse", "run"] }
+    ]
+  },
+  {
+    "id": "jndi-rmi",
+    "name": "JNDI & RMI lookups",
+    "severity": "high",
+    "description": "Performs JNDI or RMI lookups. Attacker-controlled lookups are the mechanism behind Log4Shell-style remote class loading.",
+    "rules": [
+      { "owner": "javax/naming/Context", "methods": ["lookup", "lookupLink"] },
+      { "owner": "javax/naming/InitialContext", "methods": ["<init>", "lookup", "lookupLink", "doLookup"] },
+      { "owner": "javax/naming/directory/InitialDirContext", "methods": ["<init>"] },
+      { "owner": "javax/naming/ldap/InitialLdapContext", "methods": ["<init>"] },
+      { "owner": "java/rmi/Naming", "methods": ["lookup", "bind", "rebind"] },
+      { "owner": "java/rmi/registry/LocateRegistry", "methods": ["getRegistry", "createRegistry"] }
+    ]
+  },
+  {
+    "id": "deserialization",
+    "name": "Unsafe deserialization",
+    "severity": "high",
+    "description": "Rebuilds object graphs from untrusted data, a classic remote code execution vector (gadget chains).",
+    "rules": [
+      { "owner": "java/io/ObjectInputStream", "methods": ["readObject", "readUnshared"] },
+      { "owner": "java/beans/XMLDecoder", "methods": ["<init>", "readObject"] },
+      { "owner": "com/thoughtworks/xstream/XStream", "methods": ["fromXML"] },
+      { "owner": "org/yaml/snakeyaml/Yaml", "methods": ["load", "loadAll"] },
+      { "owner": "com/fasterxml/jackson/databind/ObjectMapper", "methods": ["enableDefaultTyping", "activateDefaultTyping"] }
+    ]
+  },
+  {
+    "id": "native-code",
+    "name": "Native code & foreign functions",
+    "severity": "high",
+    "description": "Loads native libraries or calls native functions directly, escaping the JVM's memory safety.",
+    "rules": [
+      { "owner": "java/lang/System", "methods": ["load", "loadLibrary"] },
+      { "owner": "java/lang/Runtime", "methods": ["load", "loadLibrary"] },
+      { "owner": "java/lang/foreign/Linker", "methods": ["nativeLinker", "downcallHandle", "upcallStub"] },
+      { "owner": "java/lang/foreign/SymbolLookup", "methods": ["libraryLookup", "loaderLookup"] },
+      { "owner": "com/sun/jna/Native", "methods": ["load", "loadLibrary", "register"] },
+      { "owner": "com/sun/jna/NativeLibrary", "methods": ["getInstance"] }
+    ]
+  },
+  {
+    "id": "jvm-internals",
+    "name": "JVM internals (Unsafe)",
+    "severity": "high",
+    "description": "Uses sun.misc.Unsafe or jdk.internal APIs for raw memory access and to bypass language and security checks.",
+    "rules": [
+      { "owner": "sun/misc/Unsafe", "methods": [] },
+      { "owner": "jdk/internal/misc/Unsafe", "methods": [] },
+      { "owner": "jdk/internal/reflect/Reflection", "methods": [] }
+    ]
+  },
+  {
+    "id": "instrumentation",
+    "name": "Agents & instrumentation",
+    "severity": "high",
+    "description": "Rewrites loaded classes or attaches agents to other JVMs. Used by rootkits, game cheats and credential stealers.",
+    "rules": [
+      { "owner": "java/lang/instrument/Instrumentation", "methods": ["addTransformer", "redefineClasses", "retransformClasses", "redefineModule", "appendToBootstrapClassLoaderSearch", "appendToSystemClassLoaderSearch"] },
+      { "owner": "com/sun/tools/attach/VirtualMachine", "methods": ["attach", "list", "loadAgent", "loadAgentPath", "loadAgentLibrary"] }
+    ]
+  },
+  {
+    "id": "surveillance",
+    "name": "Surveillance (screen, input, clipboard, audio)",
+    "severity": "high",
+    "description": "Captures the screen, keystrokes, mouse, clipboard or microphone. Typical spyware and RAT behaviour.",
+    "rules": [
+      { "owner": "java/awt/Robot", "methods": ["<init>", "createScreenCapture", "createMultiResolutionScreenCapture", "keyPress", "keyRelease", "mouseMove", "mousePress"] },
+      { "owner": "java/awt/Toolkit", "methods": ["getSystemClipboard"] },
+      { "owner": "java/awt/datatransfer/Clipboard", "methods": ["getContents", "getData", "setContents"] },
+      { "owner": "java/awt/MouseInfo", "methods": ["getPointerInfo"] },
+      { "owner": "javax/sound/sampled/AudioSystem", "methods": ["getTargetDataLine"] },
+      { "owner": "javax/sound/sampled/TargetDataLine", "methods": ["open", "start", "read"] },
+      { "owner": "com/github/kwhat/jnativehook/GlobalScreen", "methods": ["registerNativeHook", "addNativeKeyListener", "addNativeMouseListener"] }
+    ]
+  },
+  {
+    "id": "credential-theft",
+    "name": "Credential theft",
+    "severity": "high",
+    "description": "Decrypts Windows DPAPI-protected secrets (saved browser passwords and cookies) or extracts private keys.",
+    "rules": [
+      { "owner": "com/sun/jna/platform/win32/Crypt32Util", "methods": ["cryptUnprotectData"] },
+      { "owner": "com/sun/jna/platform/win32/Crypt32", "methods": ["CryptUnprotectData"] },
+      { "owner": "java/security/KeyStore", "methods": ["getKey"] }
+    ]
+  },
+  {
+    "id": "stealer-targets",
+    "name": "Stealer targets (browsers, Discord, wallets, game accounts)",
+    "severity": "high",
+    "description": "String constants that point at browser credential stores, Discord/Telegram tokens and webhooks, crypto wallets, SSH/cloud keys or Minecraft launcher accounts. The signature of info-stealers hidden in mods and plugins.",
+    "rules": [],
+    "strings": [
+      "Login Data", "Local State", "Web Data", "User Data/Default", "User Data\\Default", "Network/Cookies", "Network\\Cookies",
+      "cookies.sqlite", "logins.json", "key4.db", "Local Storage/leveldb", "Local Storage\\leveldb",
+      "discord.com/api/webhooks", "discordapp.com/api/webhooks", "api.telegram.org/bot", "Telegram Desktop",
+      "launcher_accounts", "launcher_profiles.json", "microsoft_accounts.json", "feather/accounts.json", "lunarclient",
+      "wallet.dat", "Exodus", "Electrum", "atomic/Local Storage", "nkbihfbeogaeaoehlefnkodbefgpgknn",
+      "loginusers.vdf", "recentservers.xml", ".aws/credentials", ".ssh/id_rsa", "id_ed25519", ".git-credentials"
+    ]
+  },
+  {
+    "id": "suspicious-commands",
+    "name": "Suspicious shell commands",
+    "severity": "high",
+    "description": "String constants containing shell commands that are rarely needed by legitimate Java programs: downloading cradles, defender tampering, persistence, reconnaissance.",
+    "rules": [],
+    "strings": [
+      "powershell", "cmd.exe", "cmd /c", "/bin/sh", "/bin/bash", "-EncodedCommand", "certutil", "bitsadmin", "mshta", "regsvr32",
+      "rundll32", "schtasks", "reg add", "vssadmin", "wmic ", "Add-MpPreference", "Set-MpPreference", "DisableRealtimeMonitoring",
+      "attrib +h", "CurrentVersion\\Run", "crontab", "LaunchAgents", "chmod +x", "curl -", "wget ", "nc -e", "whoami", "systeminfo"
+    ]
+  },
+  {
+    "id": "reflection",
+    "name": "Reflection & access-check bypass",
+    "severity": "medium",
+    "description": "Resolves classes and methods by name or disables access checks. Obfuscated malware uses this to hide the APIs it really calls.",
+    "rules": [
+      { "owner": "java/lang/Class", "methods": ["forName", "getMethod", "getDeclaredMethod", "getDeclaredMethods", "getDeclaredField", "getDeclaredConstructor"] },
+      { "owner": "java/lang/reflect/Method", "methods": ["invoke"] },
+      { "owner": "java/lang/reflect/Constructor", "methods": ["newInstance"] },
+      { "owner": "java/lang/reflect/AccessibleObject", "methods": ["setAccessible", "trySetAccessible"] },
+      { "owner": "java/lang/reflect/Field", "methods": ["set", "setBoolean", "setByte", "setChar", "setShort", "setInt", "setLong", "setFloat", "setDouble"] },
+      { "owner": "java/lang/invoke/MethodHandles", "methods": ["privateLookupIn"] },
+      { "owner": "java/lang/invoke/MethodHandles$Lookup", "methods": ["findVirtual", "findStatic", "findSpecial", "findConstructor", "unreflect"] }
+    ]
+  },
+  {
+    "id": "network",
+    "name": "Network communication",
+    "severity": "medium",
+    "description": "Opens sockets or HTTP connections, which can be used for command-and-control, payload downloads or data exfiltration.",
+    "rules": [
+      { "owner": "java/net/Socket", "methods": ["<init>", "connect"] },
+      { "owner": "java/net/ServerSocket", "methods": ["<init>", "accept"] },
+      { "owner": "java/net/DatagramSocket", "methods": ["<init>", "send"] },
+      { "owner": "java/net/URL", "methods": ["openConnection", "openStream"] },
+      { "owner": "java/net/http/HttpClient", "methods": ["send", "sendAsync"] },
+      { "owner": "java/nio/channels/SocketChannel", "methods": ["open", "connect"] },
+      { "owner": "java/net/InetAddress", "methods": ["getByName", "getAllByName"] },
+      { "owner": "javax/net/ssl/SSLSocketFactory", "methods": ["createSocket"] }
+    ]
+  },
+  {
+    "id": "c2-infrastructure",
+    "name": "C2 & exfiltration infrastructure",
+    "severity": "medium",
+    "description": "String constants referencing paste sites, tunnels, dynamic DNS, anonymous file hosts, IP lookup services or crypto-mining pools, which malware uses for command-and-control and exfiltration.",
+    "rules": [],
+    "strings": [
+      "pastebin.com/raw", "hastebin", "ngrok.io", "ngrok-free.app", "trycloudflare.com", "duckdns.org", "no-ip.", "ddns.net",
+      "transfer.sh", "gofile.io", "anonfiles", "api.ipify.org", "ip-api.com", "checkip.amazonaws.com", "icanhazip",
+      "ipinfo.io", "stratum+tcp", "xmrig", "minexmr", ".onion"
+    ]
+  },
+  {
+    "id": "system-persistence",
+    "name": "System manipulation & persistence",
+    "severity": "medium",
+    "description": "Changes JVM or operating-system state: environment, registry, shutdown hooks, standard streams, or launches external programs.",
+    "rules": [
+      { "owner": "java/lang/System", "methods": ["exit", "getenv", "setProperty", "setSecurityManager", "setOut", "setErr", "setIn"] },
+      { "owner": "java/lang/Runtime", "methods": ["exit", "halt", "addShutdownHook"] },
+      { "owner": "java/util/prefs/Preferences", "methods": ["userRoot", "systemRoot"] },
+      { "owner": "java/awt/Desktop", "methods": ["open", "browse", "edit", "print"] },
+      { "owner": "com/sun/jna/platform/win32/Advapi32Util", "methods": ["registrySetStringValue", "registrySetIntValue", "registryCreateKey", "registryDeleteKey", "registryDeleteValue"] }
+    ]
+  },
+  {
+    "id": "file-tampering",
+    "name": "File system tampering",
+    "severity": "medium",
+    "description": "Deletes, overwrites, moves or changes permissions of files. Seen in droppers, wipers and ransomware.",
+    "rules": [
+      { "owner": "java/io/File", "methods": ["delete", "deleteOnExit", "renameTo", "setExecutable", "setWritable", "setReadOnly"] },
+      { "owner": "java/nio/file/Files", "methods": ["delete", "deleteIfExists", "move", "copy", "write", "writeString", "newOutputStream", "setPosixFilePermissions", "setAttribute", "createLink", "createSymbolicLink", "walkFileTree"] },
+      { "owner": "java/io/FileOutputStream", "methods": ["<init>"] },
+      { "owner": "java/io/RandomAccessFile", "methods": ["<init>"] }
+    ]
+  },
+  {
+    "id": "cryptography",
+    "name": "Cryptography",
+    "severity": "low",
+    "description": "Encrypts or decrypts data. Legitimate in many applications, but also used by ransomware and to unpack encrypted payloads.",
+    "rules": [
+      { "owner": "javax/crypto/Cipher", "methods": ["getInstance", "init", "doFinal"] },
+      { "owner": "javax/crypto/spec/SecretKeySpec", "methods": ["<init>"] },
+      { "owner": "javax/crypto/KeyGenerator", "methods": ["getInstance", "generateKey"] }
+    ]
+  },
+  {
+    "id": "encoded-payloads",
+    "name": "Encoded payloads",
+    "severity": "low",
+    "description": "Decodes or decompresses embedded data at runtime, which is how packed payloads are commonly unpacked.",
+    "rules": [
+      { "owner": "java/util/Base64$Decoder", "methods": ["decode", "wrap"] },
+      { "owner": "java/util/zip/Inflater", "methods": ["inflate"] },
+      { "owner": "java/util/zip/GZIPInputStream", "methods": ["<init>"] },
+      { "owner": "javax/xml/bind/DatatypeConverter", "methods": ["parseBase64Binary", "parseHexBinary"] },
+      { "owner": "sun/misc/BASE64Decoder", "methods": ["decodeBuffer"] }
+    ]
+  }
+]

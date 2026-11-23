@@ -59,8 +59,8 @@ public class ArchiveModifier implements Opcodes {
 				if (fieldNodeObject instanceof FieldNode) {
 					FieldNode fn = (FieldNode) fieldNodeObject;
 					Type type = Type.getType(fn.desc);
-					if (fn != null && type != null && !Modifier.isFinal(fn.access)
-							&& type.equals(Type.INT_TYPE) || type.equals(Type.getType(String.class))) {
+					if (!Modifier.isFinal(fn.access)
+							&& (type.equals(Type.INT_TYPE) || type.equals(Type.getType(String.class)))) {
 						variables.add(new Variable(node.name.replaceAll("/", "\\."), fn.name, type,
 								Modifier.isStatic(fn.access)));
 						node.methods.add(getSetterMethod(node.name, fn, type));
@@ -255,7 +255,7 @@ public class ArchiveModifier implements Opcodes {
 	 */
 	private FieldNode getInstancesField() {
 		return new FieldNode(ACC_PUBLIC + ACC_STATIC, "INSTANCES", "Ljava/util/Map;",
-				"Ljava/lang/Map<Ljava/lang/String;Ljava/lang/Object;>;", null);
+				"Ljava/util/Map<Ljava/lang/String;Ljava/lang/Object;>;", null);
 	}
 
 	/**

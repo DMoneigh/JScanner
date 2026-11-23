@@ -1,18 +1,21 @@
 package com.jscanner.cli.command.impl;
 
-import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.jar.JarFile;
 
-import com.jscanner.archive.Archive;
+import com.google.gson.GsonBuilder;
 import com.jscanner.archive.ArchiveScanner;
-import com.jscanner.archive.impl.ClassFile;
-import com.jscanner.archive.impl.JavaArchive;
 import com.jscanner.cli.command.Command;
+import com.jscanner.scan.ArchiveLoader;
+import com.jscanner.scan.LoadedArchive;
+import com.jscanner.scan.ScanReport;
+import com.jscanner.scan.ThreatProfiles;
 
 /**
  * The "scan" command.
@@ -30,75 +33,74 @@ public class ScanCommand extends Command {
 
 	@Override
 	public boolean execute(String... arguments) {
-		File file = new File(arguments[0]);
-		if (file.exists()) {
-			Archive archive = getArchive(file);
-			if (archive != null) {
-				System.out.println(new ArchiveScanner(archive).scan(getClasses(arguments)));
-				
-				if (archive instanceof JavaArchive)
-					((JavaArchive) archive).close();
-
-				return true;
+		if (arguments.length == 0) return false;
+		Path path = Path.of(arguments[0]);
+		if (!Files.isRegularFile(path)) {
+			System.out.println("File not found: " + arguments[0]);
+			return false;
+		}
+		List<String> options = Arrays.asList(arguments).subList(1, arguments.length);
+		boolean legacy = options.stream().anyMatch(option -> !option.startsWith("--") && option.contains("/"));
+		LoadedArchive archive;
+		try {
+			archive = ArchiveLoader.load(path);
+		} catch (IOException e) {
+			System.out.println("Could not read " + arguments[0] + ": " + e.getMessage());
+			return true;
+		}
+		ArchiveScanner scanner = new ArchiveScanner(archive);
+		if (legacy) {
+			System.out.println(scanner.scan(getClasses(options)));
+			return true;
+		}
+		List<String> profiles = new ArrayList<String>();
+		boolean json = false;
+		for (int i = 0; i < options.size(); i++) {
+			String option = options.get(i);
+			if (option.equals("--json")) {
+				json = true;
+			} else if (option.equals("--profiles") && i + 1 < options.size()) {
+				for (String id : options.get(++i).split(","))
+					if (!id.isBlank()) profiles.add(id.trim());
+			} else {
+				return false;
 			}
 		}
-		return false;
+		ScanReport report = scanner.report(ThreatProfiles.resolve(profiles));
+		System.out.println(json ? new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create().toJson(report)
+				: report.toText());
+		return true;
 	}
 
 	/**
 	 * Gets the classes and their children methods from the arguments.
 	 * 
-	 * @param arguments The arguments
+	 * @param arguments The arguments after the archive path
 	 * 
 	 * @return The classes and their children methods from the arguments
 	 */
-	private Map<String, List<String>> getClasses(String... arguments) {
-		Map<String, List<String>> classes = new HashMap<String, List<String>>();
-		List<String> methods = new ArrayList<String>();
-		String clazz = "";
-		boolean flag = false;
-		for (int i = 1; i < arguments.length; i++) {
-			String argument = arguments[i];
+	private Map<String, List<String>> getClasses(List<String> arguments) {
+		Map<String, List<String>> classes = new LinkedHashMap<String, List<String>>();
+		List<String> methods = null;
+		for (String argument : arguments) {
 			if (argument.contains("/")) {
-				if (flag) classes.put(clazz, methods);
-				clazz = argument;
 				methods = new ArrayList<String>();
-				flag = true;
-			} else
+				classes.put(argument, methods);
+			} else if (methods != null)
 				methods.add(argument);
 		}
-		classes.put(clazz, methods);
 		return classes;
-	}
-
-	/**
-	 * Derives an archive from a file.
-	 * 
-	 * @param file The file
-	 * 
-	 * @return The derived archive from the file
-	 */
-	private Archive getArchive(File file) {
-		String name = file.getName();
-		if (name.endsWith(".class"))
-			return new ClassFile(file);
-		else if (name.endsWith(".jar"))
-			try {
-				return new JavaArchive(new JarFile(file));
-			} catch (IOException e) {
-				e.printStackTrace();
-			}
-		return null;
 	}
 
 	@Override
 	public String getUsage() {
-		return "scan <archive path> <package/class name> <method names>...";
+		return "scan <archive path> [--profiles <id,id,...>] [--json]"
+				+ " | scan <archive path> <package/class name> <method names>...";
 	}
 
 	@Override
 	public String getHelp() {
-		return "scans an archive for the specified class and method calls";
+		return "scans a class file or archive with threat profiles (see \"profiles\") or for specific class and method calls";
 	}
 
 }

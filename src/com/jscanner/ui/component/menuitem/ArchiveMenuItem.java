@@ -5,7 +5,7 @@ import java.awt.event.ActionEvent;
 import javax.swing.ImageIcon;
 import javax.swing.SwingUtilities;
 
-import com.jscanner.archive.Archive;
+import com.jscanner.scan.LoadedArchive;
 import com.jscanner.ui.component.ComponentMenuItem;
 import com.jscanner.ui.component.filechooser.ArchiveFileChooser;
 import com.jscanner.ui.impl.JScannerUI;
@@ -33,7 +33,7 @@ public class ArchiveMenuItem extends ComponentMenuItem {
 
 	@Override
 	public void actionPerformed(ActionEvent e) {
-		Archive archive = new ArchiveFileChooser(this).getSelectedArchive();
+		LoadedArchive archive = new ArchiveFileChooser(this).getSelectedArchive();
 		if (archive != null) {
 			final JScannerUI instance = JScannerUI.getInstance(this);
 			SwingUtilities.invokeLater(new Runnable() {

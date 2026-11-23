@@ -12,3 +12,8 @@
 hs_err_pid*
 /bin/
 /target/
+
+# Local toolchains downloaded by scripts/launch.mjs (JDK, Maven)
+.tools/
+node_modules/
+

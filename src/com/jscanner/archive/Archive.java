@@ -12,6 +12,8 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.ClassWriter;
 import org.objectweb.asm.tree.ClassNode;
 
+import com.jscanner.scan.ClassFiles;
+
 /**
  * Represents either a class file or Java archive.
  * 
@@ -65,10 +67,12 @@ public abstract class Archive implements Iterable<ClassNode> {
 	 * @param bytes The bytes of the class
 	 */
 	protected void addClass(byte[] bytes) {
-		ClassNode node = new ClassNode();
-		ClassReader reader = new ClassReader(bytes);
-		reader.accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-		classes.put(node.name, node);
+		try {
+			ClassNode node = ClassFiles.readNode(bytes, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+			classes.put(node.name, node);
+		} catch (RuntimeException e) {
+			System.err.println("Skipping malformed class in " + getName() + ": " + e);
+		}
 	}
 	
 	/**
@@ -128,9 +132,10 @@ public abstract class Archive implements Iterable<ClassNode> {
 	 * @return null if the main class could not be obtained
 	 */
 	public String getMainClassName() {
+		if (jarFile == null) return null;
 		try {
-			
-			return jarFile.getManifest().getMainAttributes().getValue("Main-Class");
+			java.util.jar.Manifest manifest = jarFile.getManifest();
+			return manifest == null ? null : manifest.getMainAttributes().getValue("Main-Class");
 		} catch (IOException e) {
 			e.printStackTrace();
 		}

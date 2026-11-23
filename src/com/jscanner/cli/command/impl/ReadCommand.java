@@ -1,7 +1,6 @@
 package com.jscanner.cli.command.impl;
 
 import java.util.List;
-import java.util.regex.Pattern;
 
 import com.jscanner.cli.command.Command;
 import com.jscanner.cli.command.CommandHandler;
@@ -33,12 +32,12 @@ public class ReadCommand extends Command {
 	public boolean execute(String... arguments) {
 		if (arguments.length > 0) {
 			List<String> lines = FileManager.lines(arguments[0]);
-			for (String line : lines)
-				if (!line.trim().isEmpty()) {
-					String name = line.split(" ")[0];
-					if (!name.equals("read"))
-						commandHandler.handleCommand(name, line.replaceFirst(Pattern.quote(name), "").trim().split(" "));
-				}
+			if (lines == null) return true;
+			for (String line : lines) {
+				String[] tokens = CommandHandler.tokenize(line);
+				if (tokens.length > 0 && !tokens[0].equalsIgnoreCase("read"))
+					commandHandler.handleLine(line);
+			}
 			return true;
 		}
 		return false;

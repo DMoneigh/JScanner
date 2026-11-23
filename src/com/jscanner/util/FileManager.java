@@ -1,22 +1,17 @@
 package com.jscanner.util;
 
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.Charset;
-import java.util.ArrayList;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
-import java.util.jar.JarFile;
 
-import org.apache.commons.io.FileUtils;
-import org.apache.commons.io.IOUtils;
-import org.objectweb.asm.tree.ClassNode;
-import org.objectweb.asm.tree.MethodNode;
-
-import com.jscanner.archive.impl.JavaArchive;
+import com.jscanner.scan.RuntimeIndex;
 
 /**
  * Manages the files of JScanner.
@@ -29,11 +24,6 @@ public class FileManager {
 	 * All necessary directories.
 	 */
 	private static final Map<String, File> DIRECTORIES = new HashMap<String, File>();
-	
-	/**
-	 * The Java Runtime Environment archive's classes and their children methods.
-	 */
-	private static Map<String, List<String>> classes;
 	
 	static {
 		DIRECTORIES.put("home", getDirectory(""));
@@ -59,61 +49,29 @@ public class FileManager {
 	}
 	
 	/**
-	 * Gets the Java Runtime Environment archive's classes and their children methods.
+	 * Gets the Java runtime's classes and their children methods. The classes are read from the
+	 * runtime image (jrt:/), which replaced rt.jar in Java 9.
 	 * 
-	 * @return The Java Runtime Environment archive's classes and their children methods
+	 * @return The Java runtime's classes and their children methods
 	 */
 	public static Map<String, List<String>> getRuntimeClasses() {
-		if (FileManager.classes != null) return FileManager.classes;
-		Map<String, List<String>> classes = new TreeMap<String, List<String>>();
-		for (ClassNode node : FileManager.getRuntimeArchive()) {
-			List<String> methodNames = new ArrayList<String>();
-			for (Object object : node.methods.toArray())
-				if (object instanceof MethodNode) {
-					String name = ((MethodNode) object).name;
-					if (!methodNames.contains(name))
-						methodNames.add(name);
-				}
-			classes.put(node.name, methodNames);
-		}
-		return (FileManager.classes = classes);
+		return RuntimeIndex.get().asMap();
 	}
 	
 	/**
-	 * Gets the System's Java Runtime Environment archive.
+	 * Gets the contents of a resource.
 	 * 
-	 * @return The System's Java Runtime Environment archive
-	 */
-	private static JavaArchive getRuntimeArchive() {
-		//TODO Find rt.jar for later Java version....?????
-		for (File jar : FileUtils.listFiles(new File(System.getProperty("java.home")), new String[] {"jar"}, true)) {
-			String name = jar.getName();
-			if (name.equalsIgnoreCase("rt.jar") || name.equalsIgnoreCase("classes.jar"))
-				try {
-					return new JavaArchive(new JarFile(jar));
-				} catch (IOException e) {
-					e.printStackTrace();
-				}
-		}
-		return null;
-	}
-	
-	/**
-	 * Gets the contents of a file.
+	 * @param file The resource
 	 * 
-	 * @param file The file
-	 * 
-	 * @return The contents of a file
+	 * @return The contents of the resource
 	 */
 	public static String contents(String file) {
-		String string = "";
-		try {
-			for (String s : IOUtils.readLines(FileManager.class.getResourceAsStream(file), Charset.defaultCharset()))
-				string += s;
+		try (InputStream in = FileManager.class.getResourceAsStream(file)) {
+			if (in != null) return new String(in.readAllBytes(), StandardCharsets.UTF_8);
 		} catch (IOException e) {
 			e.printStackTrace();
 		}
-		return string;
+		return "";
 	}
 	
 	/**
@@ -125,9 +83,9 @@ public class FileManager {
 	 */
 	public static List<String> lines(String file) {
 		try {
-			return IOUtils.readLines(new FileInputStream(file), Charset.defaultCharset());
-		} catch (IOException e) {
-			e.printStackTrace();
+			return Files.readAllLines(Path.of(file), Charset.defaultCharset());
+		} catch (IOException | RuntimeException e) {
+			System.out.println("Could not read " + file + ": " + e.getMessage());
 		}
 		return null;
 	}

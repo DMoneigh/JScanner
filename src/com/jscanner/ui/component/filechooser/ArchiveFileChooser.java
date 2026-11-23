@@ -3,14 +3,13 @@ package com.jscanner.ui.component.filechooser;
 import java.awt.Component;
 import java.io.File;
 import java.io.IOException;
-import java.util.jar.JarFile;
 
+import javax.swing.JOptionPane;
 import javax.swing.filechooser.FileFilter;
 import javax.swing.filechooser.FileNameExtensionFilter;
 
-import com.jscanner.archive.Archive;
-import com.jscanner.archive.impl.ClassFile;
-import com.jscanner.archive.impl.JavaArchive;
+import com.jscanner.scan.ArchiveLoader;
+import com.jscanner.scan.LoadedArchive;
 import com.jscanner.ui.component.ComponentFileChooser;
 
 /**
@@ -42,26 +41,24 @@ public class ArchiveFileChooser extends ComponentFileChooser {
 	/**
 	 * Gets the selected archive.
 	 * 
-	 * @return The selected archive
+	 * @return The selected archive, or null if nothing was selected or the file could not be read
 	 */
-	public Archive getSelectedArchive() {
-		if (showOpenDialog(invoker) == 0) {
+	public LoadedArchive getSelectedArchive() {
+		if (showOpenDialog(invoker) == APPROVE_OPTION) {
 			File selectedFile = getSelectedFile();
-			if (selectedFile.getName().endsWith(".class"))
-				return new ClassFile(selectedFile);
-			else
-				try {
-					return new JavaArchive(new JarFile(selectedFile));
-				} catch (IOException e) {
-					e.printStackTrace();
-				}
+			try {
+				return ArchiveLoader.load(selectedFile.toPath());
+			} catch (IOException | RuntimeException e) {
+				JOptionPane.showMessageDialog(invoker, "Could not read " + selectedFile.getName() + ":\n" + e.getMessage(),
+						"JScanner", JOptionPane.ERROR_MESSAGE);
+			}
 		}
 		return null;
 	}
 
 	@Override
 	public FileFilter getCustomFileFilter() {
-		return new FileNameExtensionFilter("Archives", new String[] {"class", "jar"});
+		return new FileNameExtensionFilter("Archives", new String[] {"class", "jar", "war", "ear", "zip"});
 	}
 
 }

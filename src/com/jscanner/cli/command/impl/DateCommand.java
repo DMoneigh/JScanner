@@ -26,7 +26,7 @@ public class DateCommand extends Command {
 
 	@Override
 	public String getUsage() {
-		return "time";
+		return "date";
 	}
 
 	@Override

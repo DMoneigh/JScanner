@@ -1,0 +1,15 @@
+{
+  "name": "jscanner",
+  "version": "2.0.0",
+  "private": true,
+  "description": "JScanner - Java Malware Defense Tool. Launches the Java 25 web UI (npm start) on $PORT.",
+  "license": "AGPL-3.0",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/launch.mjs",
+    "build": "node scripts/launch.mjs --build-only"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

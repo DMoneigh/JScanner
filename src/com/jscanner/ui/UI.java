@@ -9,8 +9,6 @@ import javax.swing.JPopupMenu;
 /**
  * Represents a user interface.
  * 
- * NOT Compatabile with JDK 11
- * 
  * @author Desmond Jackson
  */
 public abstract class UI extends JFrame {

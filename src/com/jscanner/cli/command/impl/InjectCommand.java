@@ -75,7 +75,7 @@ public class InjectCommand extends Command {
 
 				case "set" :
 
-					if (arguments.length >= 3 && arguments[1] != null && arguments[2] != null && arguments[3] != null && arguments[4] != null) {
+					if (arguments.length >= 5) {
 						String type = arguments[3];
 
 						if (type.equalsIgnoreCase("integer"))
@@ -98,8 +98,10 @@ public class InjectCommand extends Command {
 
 				case "get" :
 
-					if (arguments.length >= 2 && arguments[1] != null && arguments[2] != null)
+					if (arguments.length >= 3)
 						System.out.println(ArchiveManager.getVariableValue(arguments[1], arguments[2]));
+
+					break;
 
 				default :
 					break;
