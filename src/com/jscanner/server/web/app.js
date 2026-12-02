@@ -17,6 +17,8 @@ const VERDICTS = {
 	critical: 'Dangerous: treat this archive as malicious until proven otherwise.',
 };
 const STORAGE = { profiles: 'jscanner.profiles', custom: 'jscanner.custom', archive: 'jscanner.archive' };
+// Set by web/wasm-transport.js when the API is served in the browser by the WebAssembly engine instead of the server.
+const transport = globalThis.JScannerTransport ?? null;
 
 const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -75,7 +77,7 @@ function saveJson(key, value) {
 async function api(path, options = {}) {
 	const init = { ...options, headers: { Accept: 'application/json', ...(options.headers || {}) } };
 	if (typeof init.body === 'string') init.headers['Content-Type'] = 'application/json';
-	const response = await fetch(path, init);
+	const response = await (transport ? transport.fetch(path, init) : fetch(path, init));
 	if (response.status === 204) return null;
 	const text = await response.text();
 	let data = null;
@@ -155,14 +157,16 @@ async function loadInfo() {
 	try {
 		state.info = await api('api/info');
 	} catch (error) {
-		$('#env').replaceChildren(h('span', { class: 'chip', text: `Server unavailable: ${error.message}` }));
+		$('#env').replaceChildren(h('span', { class: 'chip', text: `${transport ? 'Engine' : 'Server'} unavailable: ${error.message}` }));
 		setTimeout(loadInfo, 3000);
 		return;
 	}
 	const info = state.info;
 	const runtime = info.runtimeIndex;
 	$('#env').replaceChildren(
-		h('span', { class: 'chip', title: `${info.java.vendor} · ${info.java.vm}` }, 'Java ', h('b', { text: info.java.version })),
+		info.engine
+			? h('span', { class: 'chip', title: `${info.engine.compiler} · runs in this browser tab` }, 'Engine ', h('b', { text: info.engine.name }))
+			: h('span', { class: 'chip', title: `${info.java.vendor} · ${info.java.vm}` }, 'Java ', h('b', { text: info.java.version })),
 		h('span', { class: 'chip', title: `Reads class files up to ${info.asm.newestClassFile}` }, 'ObjectWeb ASM ', h('b', { text: info.asm.version })),
 		runtime.ready
 			? h('span', { class: 'chip ok', title: `Indexed in ${runtime.buildMillis} ms` }, h('b', { text: formatNumber(runtime.classes) }), ' JDK classes indexed')
@@ -484,37 +488,50 @@ function upload(file) {
 	const progress = $('#upload-progress');
 	const bar = $('#upload-bar');
 	const label = $('#upload-label');
+	const verb = transport ? 'Loading' : 'Uploading';
 	progress.hidden = false;
 	bar.parentElement.classList.remove('indeterminate');
 	bar.style.width = '0%';
-	label.textContent = `Uploading ${file.name}…`;
+	label.textContent = `${verb} ${file.name}…`;
 
-	const request = new XMLHttpRequest();
-	request.open('POST', `api/archives?name=${encodeURIComponent(file.name)}`);
-	request.setRequestHeader('Content-Type', 'application/octet-stream');
-	request.upload.addEventListener('progress', (event) => {
-		if (!event.lengthComputable) return;
-		const percent = Math.round((event.loaded / event.total) * 100);
+	const onProgress = (loaded, total) => {
+		const percent = total ? Math.round((loaded / total) * 100) : 100;
 		bar.style.width = `${percent}%`;
-		label.textContent = percent < 100 ? `Uploading ${file.name}… ${percent}%` : 'Reading archive…';
+		label.textContent = percent < 100 ? `${verb} ${file.name}… ${percent}%` : 'Reading archive…';
 		if (percent >= 100) bar.parentElement.classList.add('indeterminate');
-	});
-	request.addEventListener('load', () => {
+	};
+	const finish = (status, text) => {
 		progress.hidden = true;
 		let data = null;
 		try {
-			data = JSON.parse(request.responseText);
+			data = JSON.parse(text);
 		} catch {
 			data = null;
 		}
-		if (request.status !== 201 || !data) {
-			toast(data?.error || `Upload failed (${request.status})`, true);
+		if (status !== 201 || !data) {
+			toast(data?.error || `Upload failed (${status})`, true);
 			return;
 		}
 		setArchive(data);
 		loadRecent();
 		if (canScan()) scan();
+	};
+	const url = `api/archives?name=${encodeURIComponent(file.name)}`;
+
+	if (transport) {
+		transport.upload(url, file, onProgress).then(({ status, text }) => finish(status, text), (error) => {
+			progress.hidden = true;
+			toast(`Could not read ${file.name}: ${error.message}`, true);
+		});
+		return;
+	}
+	const request = new XMLHttpRequest();
+	request.open('POST', url);
+	request.setRequestHeader('Content-Type', 'application/octet-stream');
+	request.upload.addEventListener('progress', (event) => {
+		if (event.lengthComputable) onProgress(event.loaded, event.total);
 	});
+	request.addEventListener('load', () => finish(request.status, request.responseText));
 	request.addEventListener('error', () => {
 		progress.hidden = true;
 		toast('Upload failed: the server could not be reached', true);

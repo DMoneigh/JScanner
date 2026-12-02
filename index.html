@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="color-scheme" content="dark light">
+	<title>JScanner · Java Malware Defense Tool</title>
+	<link rel="icon" href="src/com/jscanner/server/web/favicon.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="src/com/jscanner/server/web/app.css">
+	<!-- The WebAssembly build: the scanning engine runs in a Web Worker in this tab, no server needed. -->
+	<script type="module" src="web/wasm-transport.js"></script>
+	<script type="module" src="src/com/jscanner/server/web/app.js"></script>
+</head>
+<body>
+	<header class="topbar">
+		<div class="brand">
+			<img src="src/com/jscanner/server/web/favicon.svg" alt="" width="30" height="30">
+			<div>
+				<h1>JScanner</h1>
+				<p>Java Malware Defense Tool</p>
+			</div>
+		</div>
+		<div class="env" id="env" aria-live="polite">
+			<span class="chip muted">Starting the WebAssembly engine…</span>
+		</div>
+	</header>
+
+	<main class="layout">
+		<aside class="sidebar">
+			<section class="card" aria-labelledby="archive-heading">
+				<h2 id="archive-heading"><span class="step">1</span> Archive</h2>
+				<label class="dropzone" id="dropzone" tabindex="0">
+					<input type="file" id="file-input" accept=".class,.jar,.war,.ear,.zip,.rar,.sar,application/java-archive,application/zip" hidden>
+					<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l5 5h-3v6h-4V8H7l5-5zm-7 14h14v4H5v-4z"/></svg>
+					<strong>Drop a file here or click to browse</strong>
+					<span>.jar · .war · .ear · .zip · .class <span id="max-upload"></span></span>
+				</label>
+				<div class="progress" id="upload-progress" hidden>
+					<div class="progress-bar"><div id="upload-bar"></div></div>
+					<span id="upload-label">Loading…</span>
+				</div>
+				<div id="archive-summary"></div>
+				<div class="recent" id="recent" hidden>
+					<label for="recent-select">Recently opened</label>
+					<select id="recent-select"></select>
+				</div>
+			</section>
+
+			<section class="card" aria-labelledby="profiles-heading">
+				<div class="card-head">
+					<h2 id="profiles-heading"><span class="step">2</span> Threat profiles</h2>
+					<div class="mini-actions">
+						<button type="button" class="link" id="profiles-all">All</button>
+						<button type="button" class="link" id="profiles-none">None</button>
+					</div>
+				</div>
+				<ul class="profiles" id="profiles"><li class="muted">Loading…</li></ul>
+			</section>
+
+			<section class="card" aria-labelledby="custom-heading">
+				<h2 id="custom-heading"><span class="step">3</span> Custom rules <small>optional</small></h2>
+				<div class="field">
+					<label for="class-search">Watch a Java API</label>
+					<div class="search">
+						<input type="search" id="class-search" placeholder="Search JDK classes, e.g. Runtime or java.net.Socket" autocomplete="off" spellcheck="false">
+						<ul class="suggestions" id="class-suggestions" role="listbox" hidden></ul>
+					</div>
+				</div>
+				<div class="method-picker" id="method-picker" hidden></div>
+				<div class="field">
+					<label for="string-input">Watch a string fragment</label>
+					<form class="inline-form" id="string-form">
+						<input type="text" id="string-input" placeholder="e.g. evil-domain.com or AppData" autocomplete="off" spellcheck="false">
+						<button type="submit" class="secondary">Add</button>
+					</form>
+				</div>
+				<ul class="chips" id="custom-rules"></ul>
+			</section>
+
+			<button type="button" class="primary" id="scan-button" disabled>Scan archive</button>
+		</aside>
+
+		<section class="content">
+			<nav class="tabs" role="tablist">
+				<button type="button" role="tab" class="tab active" id="tab-findings" aria-selected="true" aria-controls="panel-findings">Findings</button>
+				<button type="button" role="tab" class="tab" id="tab-classes" aria-selected="false" aria-controls="panel-classes" disabled>Classes</button>
+			</nav>
+
+			<div class="panel" id="panel-findings" role="tabpanel" aria-labelledby="tab-findings">
+				<div class="empty" id="findings-empty">
+					<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4l24 9v17c0 15-10 26-24 30C18 56 8 45 8 30V13l24-9z" fill="none" stroke="currentColor" stroke-width="3"/><path d="M22 32l7 7 13-14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+					<h2>Scan Java code before you trust it</h2>
+					<p>Open a jar, war, ear, zip or class file. JScanner inspects its bytecode with a WebAssembly port of its ObjectWeb ASM engine, right here in your browser: the file is never run and never uploaded anywhere.</p>
+					<ul class="features">
+						<li><strong>Bytecode-level</strong> detection of direct calls, method references, lambdas, method handles and calls through subclasses</li>
+						<li><strong>Nested archives</strong> (fat jars, Spring Boot, WAR libraries) and class files hidden under fake names</li>
+						<li><strong>Manifest red flags</strong> such as Java agents, Add-Opens and boot class path tampering</li>
+						<li><strong>Stealer strings</strong> such as browser credential stores, Discord webhooks and suspicious shell commands</li>
+					</ul>
+				</div>
+				<div id="findings" hidden></div>
+			</div>
+
+			<div class="panel" id="panel-classes" role="tabpanel" aria-labelledby="tab-classes" hidden>
+				<div class="toolbar">
+					<input type="search" id="class-filter" placeholder="Filter classes…" autocomplete="off" spellcheck="false">
+					<span class="muted" id="class-count"></span>
+				</div>
+				<div class="class-browser">
+					<ul class="class-list" id="class-list"></ul>
+					<div class="class-detail" id="class-detail"><p class="muted">Select a class to see its fields and methods.</p></div>
+				</div>
+			</div>
+		</section>
+	</main>
+
+	<div class="drawer" id="drawer" hidden>
+		<div class="drawer-backdrop" id="drawer-backdrop"></div>
+		<section class="drawer-panel" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+			<header>
+				<div>
+					<h2 id="drawer-title">Bytecode</h2>
+					<p class="mono muted" id="drawer-subtitle"></p>
+				</div>
+				<div class="drawer-actions">
+					<button type="button" class="secondary small" id="drawer-copy">Copy</button>
+					<button type="button" class="icon" id="drawer-close" aria-label="Close">✕</button>
+				</div>
+			</header>
+			<div class="listing" id="drawer-body"></div>
+		</section>
+	</div>
+
+	<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+	<footer class="footer">
+		<span id="footer-version">JScanner</span> · Static analysis only: files are never executed and never leave this browser tab (WebAssembly engine). ·
+		<a href="https://github.com/DMoneigh/JScanner" target="_blank" rel="noopener noreferrer">GitHub</a>
+	</footer>
+</body>
+</html>

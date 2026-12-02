@@ -17,3 +17,6 @@ hs_err_pid*
 .tools/
 node_modules/
 
+# WebAssembly build intermediates (scripts/build-wasm.mjs); web/engine/ is committed so the app works without emsdk
+wasm/build/
+wasm/generated/

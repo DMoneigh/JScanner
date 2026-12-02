@@ -12,10 +12,15 @@ Quick start
 -----------
 
 ```sh
-npm start            # builds if needed, then serves the web UI on $PORT (default 4545)
+npm start            # serves the WebAssembly build on $PORT (default 4545): scanning runs in the browser
+npm run server       # builds if needed, then serves the Java web UI on $PORT (default 4545)
 ```
 
-`npm start` runs `scripts/launch.mjs`, which:
+`npm start` runs `scripts/serve.mjs`, a dependency-free static server for the [WebAssembly build](#webassembly-build).
+Nothing is uploaded: the scanner runs inside the browser tab. You can also host `index.html`, `web/` and
+`src/com/jscanner/server/web/` on any static web server.
+
+`npm run server` runs `scripts/launch.mjs`, which:
 
 1. Finds a JDK 25+. It checks `JSCANNER_JAVA_HOME`, then `JAVA_HOME`, then `.tools/`, then `PATH`. If none is found it
    downloads Eclipse Temurin 25 into `.tools/`.
@@ -133,7 +138,38 @@ Configuration
 | `JSCANNER_HOST` | `localhost` | Bind address (`localhost` listens on both 127.0.0.1 and ::1) |
 | `JSCANNER_MAX_UPLOAD_MB` | `512` | Maximum upload size |
 | `JSCANNER_STORE_MB` | `1024` | Memory budget for uploaded archives (at most 16 are kept) |
-| `JSCANNER_JAVA_HOME` | | JDK used by `npm start` |
+| `JSCANNER_JAVA_HOME` | | JDK used by `npm run server` |
+
+WebAssembly build
+-----------------
+
+Emscripten compiles C and C++, not Java, so the scanning engine is **ported to C++20** (`wasm/src/`) and compiled to
+WebAssembly. The port mirrors the Java code path by path: a zip reader with zip-bomb and nesting limits, a class-file
+reader that follows ASM 9.11.1's `ClassReader` and `Textifier`, `ArchiveLoader`, `ThreatScanner`, the type hierarchy,
+SHA-256, and an in-process copy of the HTTP API. Requests that the Java server would handle return the same JSON
+from the engine.
+
+* `index.html` at the project root loads the same UI (`src/com/jscanner/server/web/app.js`) plus
+  `web/wasm-transport.js`. The transport sends API calls to a Web Worker (`web/worker.js`), which hosts the engine
+  (`web/engine/jscanner.{mjs,wasm}`, about 0.7 MB). Opened files are streamed straight into WebAssembly memory.
+* `web/engine/jdk-index.txt.gz` replaces the server's `jrt:/` scan. It holds the JDK class hierarchy and method names
+  used for custom rules and subclass detection.
+* Without a transport, `app.js` talks to the Java server as before.
+* The legacy `POST /scan` endpoint and the environment variables above apply only to the Java server. The engine uses
+  the same defaults: 512 MB per file, 16 archives, 1 GB in total.
+
+The generated files in `web/engine/` are committed, so you only need to rebuild after changing `wasm/src/`:
+
+```sh
+npm run build:wasm                       # installs emsdk into .tools/emsdk if needed, then compiles wasm/src/*.cpp
+node scripts/build-wasm.mjs --index      # also regenerates jdk-index.txt.gz (tools/JdkIndex.java, needs JDK 25+)
+node scripts/build-wasm.mjs --debug      # -O0 with assertions
+java tools/CaseTable.java wasm/src/case_table.inc   # regenerate the Unicode lower-case table (String.toLowerCase)
+```
+
+`npm run test:wasm [archives...]` checks parity. It starts the Java server, sends every API request (summary, scans
+with every profile and with custom rules, class views, method and full-class disassembly) to both engines, and
+compares the JSON. By default it uses `target/sample/*`, `target/jscanner.jar` and the Maven library jars.
 
 Building
 --------

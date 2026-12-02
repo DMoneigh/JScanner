@@ -2,12 +2,15 @@
   "name": "jscanner",
   "version": "2.0.0",
   "private": true,
-  "description": "JScanner - Java Malware Defense Tool. Launches the Java 25 web UI (npm start) on $PORT.",
+  "description": "JScanner - Java Malware Defense Tool. npm start serves the WebAssembly build (scanning runs in the browser) on $PORT; npm run server starts the Java 25 web UI.",
   "license": "AGPL-3.0",
   "type": "module",
   "scripts": {
-    "start": "node scripts/launch.mjs",
-    "build": "node scripts/launch.mjs --build-only"
+    "start": "node scripts/serve.mjs",
+    "server": "node scripts/launch.mjs",
+    "build": "node scripts/launch.mjs --build-only",
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "test:wasm": "node scripts/wasm-test.mjs"
   },
   "engines": {
     "node": ">=18"
