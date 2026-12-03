@@ -136,8 +136,15 @@
 	<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 	<footer class="footer">
-		<span id="footer-version">JScanner</span> · Static analysis only: files are never executed and never leave this browser tab (WebAssembly engine). ·
-		<a href="https://github.com/DMoneigh/JScanner" target="_blank" rel="noopener noreferrer">GitHub</a>
+		<div>
+			<span id="footer-version">JScanner</span> · Static analysis only: files are never executed and never leave this browser tab. ·
+			<a href="https://github.com/DMoneigh/JScanner" target="_blank" rel="noopener noreferrer">GitHub</a> ·
+			<a href="https://docs.google.com/document/d/1LX4xJedh_2-_KfrnX1CWq3_oOC1L3nc5rFstMItsrjA/edit?tab=t.0" target="_blank" rel="noopener noreferrer">JScanner Log</a> (the project's history since 2013)
+		</div>
+		<div style="margin-top: 4px">
+			How this runs on the web: JScanner's Java scanning engine was ported to C++ and compiled to WebAssembly with Emscripten.
+			It runs in a Web Worker in this tab, with no server and no uploads.
+		</div>
 	</footer>
 </body>
 </html>
