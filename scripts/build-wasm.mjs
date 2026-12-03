@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Builds the WebAssembly scanning engine with Emscripten.
 //
-//   npm run build:wasm               compile wasm/src/*.cpp into web/engine/jscanner.{mjs,wasm}
+//   npm run build:wasm               compile wasm/src/*.cpp into web/engine/jscanner.{mjs,wasm}, then refresh export/
 //   node scripts/build-wasm.mjs --index     also regenerate web/engine/jdk-index.txt.gz (needs a JDK 25+)
 //   node scripts/build-wasm.mjs --debug     unoptimized build with assertions
 //
@@ -254,3 +254,5 @@ run(compiler.command, [...linkFlags, ...objects, '-o', join(OUTPUT, 'jscanner.mj
 });
 const wasm = statSync(join(OUTPUT, 'jscanner.wasm')).size;
 log(`Built web/engine/jscanner.mjs and jscanner.wasm (${(wasm / 1024).toFixed(0)} KB) in ${((Date.now() - started) / 1000).toFixed(1)} s`);
+// Keep the static export in step with the engine (debug builds are not exported).
+if (!debug) run(process.execPath, [join(ROOT, 'scripts', 'export.mjs')], { cwd: ROOT });

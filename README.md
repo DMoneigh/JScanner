@@ -17,8 +17,8 @@ npm run server       # builds if needed, then serves the Java web UI on $PORT (d
 ```
 
 `npm start` runs `scripts/serve.mjs`, a dependency-free static server for the [WebAssembly build](#webassembly-build).
-Nothing is uploaded: the scanner runs inside the browser tab. You can also host `index.html`, `web/` and
-`src/com/jscanner/server/web/` on any static web server.
+Nothing is uploaded: the scanner runs inside the browser tab. To host it anywhere else, use the
+[static export](#static-export) in `export/`.
 
 `npm run server` runs `scripts/launch.mjs`, which:
 
@@ -170,6 +170,31 @@ java tools/CaseTable.java wasm/src/case_table.inc   # regenerate the Unicode low
 `npm run test:wasm [archives...]` checks parity. It starts the Java server, sends every API request (summary, scans
 with every profile and with custom rules, class views, method and full-class disassembly) to both engines, and
 compares the JSON. By default it uses `target/sample/*`, `target/jscanner.jar` and the Maven library jars.
+
+### Static export
+
+`export/` is a self-contained copy of the WebAssembly app: six files, about 2 MB, with no server code and no build
+step. Use it in either of two ways:
+
+* copy the folder to any static web host (GitHub Pages, Netlify, S3, nginx, `python -m http.server`, …);
+* open `export/index.html` straight from disk. This works offline.
+
+Browsers do not load ES modules, module workers or `fetch()` on `file://` pages, so the export uses classic scripts
+only:
+
+* `jscanner-engine.js` carries the Web Worker's source (the Emscripten glue, `engine-host.js` and `worker.js`)
+  together with the WebAssembly binary and the JDK index as base64.
+* `wasm-transport.js` starts the worker from a Blob.
+
+`npm run build:wasm` refreshes the export automatically. After changing only the UI (`index.html`, `web/*.js` or
+`src/com/jscanner/server/web/`), run:
+
+```sh
+npm run export                # regenerate export/
+node scripts/export.mjs dist  # or write the export to another folder
+```
+
+`npm start` also serves the export at http://localhost:4545/export/.
 
 Building
 --------

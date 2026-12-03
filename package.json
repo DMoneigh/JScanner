@@ -10,6 +10,7 @@
     "server": "node scripts/launch.mjs",
     "build": "node scripts/launch.mjs --build-only",
     "build:wasm": "node scripts/build-wasm.mjs",
+    "export": "node scripts/export.mjs",
     "test:wasm": "node scripts/wasm-test.mjs"
   },
   "engines": {

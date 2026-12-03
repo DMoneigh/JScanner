@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Zero-dependency static server for the WebAssembly build of JScanner (npm start). Everything runs in the browser;
-// this only serves index.html, web/ (worker + engine) and the shared UI assets. Listens on $PORT (default 4545).
+// this only serves index.html, web/ (worker + engine), the shared UI assets and the static export (/export/). Listens on $PORT (default 4545).
 import { createServer } from 'node:http';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
@@ -12,7 +12,7 @@ const PORT = Number(process.env.PORT) || 4545;
 const HOST = process.env.HOST || '0.0.0.0';
 
 // Only these files and folders are served, so the rest of the repository (sources, build output, tools) is not exposed.
-const ALLOWED = ['index.html', 'web/', 'src/com/jscanner/server/web/'];
+const ALLOWED = ['index.html', 'web/', 'src/com/jscanner/server/web/', 'export/'];
 
 const TYPES = {
 	'.html': 'text/html; charset=utf-8',
@@ -44,6 +44,11 @@ const server = createServer(async (request, response) => {
 	}
 	if (path.endsWith('/')) path += 'index.html';
 	const relative = normalize(path).replaceAll('\\', '/').replace(/^\/+/, '');
+	if (ALLOWED.includes(`${relative}/`)) {
+		// Folders need the trailing slash so that their pages resolve relative URLs against the folder.
+		response.writeHead(301, { Location: `/${relative}/` });
+		return response.end();
+	}
 	if (relative.includes('\0') || relative.split('/').includes('..') || !ALLOWED.some((prefix) => relative === prefix || (prefix.endsWith('/') && relative.startsWith(prefix)))) {
 		return send(response, 404, 'Not found');
 	}

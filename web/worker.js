@@ -1,30 +1,51 @@
-// Module Web Worker that hosts the WebAssembly scanning engine, so parsing and scanning never block the page.
-// Messages in:  { id, type: 'request', method, url, body }   body: string or null
+// Web Worker that hosts the WebAssembly scanning engine, so parsing and scanning never block the page.
+// It runs as a module worker (web/worker.js), or as a classic Blob worker in the static export, where
+// scripts/export.mjs inlines engine/jscanner.mjs and engine-host.js in place of the import below.
+//
+// Messages in:  { type: 'init', wasm?, index? }               first message; the export passes the engine binary and
+//                                                             JDK index, otherwise they are fetched from ./engine/
+//               { id, type: 'request', method, url, body }   body: string or null
 //               { id, type: 'upload', url, file }             file: File or Blob, streamed into engine memory
 // Messages out: { id, type: 'progress', loaded, total }
 //               { id, type: 'response', status, text }
 //               { id, type: 'error', message }
 import { Engine } from './engine-host.js';
 
-let enginePromise;
-let runtimePromise;
+let init = null;
+let enginePromise = null;
+let runtimePromise = null;
+
+function createEngine(wasm) {
+	if (!wasm) return Engine.create();
+	return new Promise((resolve, reject) => {
+		Engine.create({
+			instantiateWasm(imports, receive) {
+				WebAssembly.instantiate(wasm, imports).then(({ instance, module }) => receive(instance, module), reject);
+				return {};
+			},
+		}).then(resolve, reject);
+	});
+}
+
+async function loadIndex() {
+	if (init.index) return init.index;
+	const response = await fetch(new URL('engine/jdk-index.txt.gz', self.location.href));
+	if (!response.ok) throw new Error(`HTTP ${response.status}`);
+	return new Uint8Array(await response.arrayBuffer());
+}
 
 function start() {
-	enginePromise = Engine.create();
+	enginePromise = createEngine(init.wasm);
 	// Loading the JDK class index takes a moment; only api/info is answered before it is ready (it reports the progress).
 	runtimePromise = enginePromise.then(async (engine) => {
 		try {
-			const response = await fetch(new URL('./engine/jdk-index.txt.gz', import.meta.url));
-			if (!response.ok) throw new Error(`HTTP ${response.status}`);
-			engine.loadRuntime(new Uint8Array(await response.arrayBuffer()));
+			engine.loadRuntime(await loadIndex());
 		} catch (error) {
 			console.error('JScanner: could not load the JDK class index; custom rules and subclass detection are limited.', error);
 		}
 		return engine;
 	});
 }
-
-start();
 
 const isInfo = (method, url) => method === 'GET' && /^\/?api\/info(\?|$)/.test(url);
 
@@ -59,8 +80,14 @@ async function upload(engine, id, url, file) {
 
 self.addEventListener('message', async (event) => {
 	const message = event.data;
+	if (message.type === 'init') {
+		init = message;
+		start();
+		return;
+	}
 	const { id } = message;
 	try {
+		if (!init) throw new Error('The WebAssembly engine was not initialized');
 		// Engine calls are synchronous, so requests never interleave; callbacks waiting on the same promise keep their order.
 		const early = message.type === 'request' && isInfo(message.method, message.url);
 		const engine = await (early ? enginePromise : runtimePromise);
