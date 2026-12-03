@@ -206,7 +206,7 @@ Building
 
 Website
 =======
-https://www.jscanner.com
+https://jscanner.jcsc-llc.com
 
 Log
 ===
